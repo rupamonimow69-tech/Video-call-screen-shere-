@@ -1,0 +1,8 @@
+{
+  "appId": "com.castdesk.screenshare",
+  "appName": "Chat meet",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}

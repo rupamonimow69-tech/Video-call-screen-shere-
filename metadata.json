@@ -1,0 +1,6 @@
+{
+  "name": "CastDesk",
+  "description": "One-click browser and mobile screen sharing studio with live WebRTC room links, QR pairing, recording, and snapshots.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

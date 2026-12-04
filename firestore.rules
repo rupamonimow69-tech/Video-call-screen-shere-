@@ -1,0 +1,207 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidRoomId(id) {
+      return id is string && id.size() == 6 && id.matches('^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{6}$');
+    }
+
+    function isValidPeerId(id) {
+      return id is string && id.size() >= 8 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidScreenRoomCreate(data, roomId) {
+      return data.keys().hasAll(['roomCode', 'broadcasterId', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['roomCode', 'broadcasterId', 'status', 'createdAt', 'updatedAt'])
+        && data.roomCode is string
+        && data.roomCode == roomId
+        && isValidRoomId(data.roomCode)
+        && isValidPeerId(data.broadcasterId)
+        && data.status is string
+        && data.status == 'live'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidScreenRoomUpdate(data, roomId) {
+      return data.keys().hasAll(['roomCode', 'broadcasterId', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['roomCode', 'broadcasterId', 'status', 'createdAt', 'updatedAt'])
+        && data.roomCode == existing().roomCode
+        && data.roomCode == roomId
+        && data.broadcasterId == existing().broadcasterId
+        && data.createdAt == existing().createdAt
+        && data.status is string
+        && data.status in ['live', 'ended']
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidActiveBroadcast(data) {
+      return data.keys().hasAll(['roomId', 'broadcasterId', 'status', 'updatedAt'])
+        && data.keys().hasOnly(['roomId', 'broadcasterId', 'status', 'updatedAt'])
+        && isValidRoomId(data.roomId)
+        && isValidPeerId(data.broadcasterId)
+        && data.status is string
+        && data.status in ['live', 'ended']
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidViewerCreate(data, roomId, viewerId) {
+      return data.keys().hasAll(['roomId', 'viewerId', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['roomId', 'viewerId', 'status', 'createdAt', 'updatedAt'])
+        && data.roomId == roomId
+        && data.viewerId == viewerId
+        && isValidRoomId(data.roomId)
+        && isValidPeerId(data.viewerId)
+        && data.status == 'waiting'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidViewerUpdate(data, roomId, viewerId) {
+      return data.keys().hasAll(['roomId', 'viewerId', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['roomId', 'viewerId', 'status', 'offerSdp', 'answerSdp', 'createdAt', 'updatedAt'])
+        && data.roomId == existing().roomId
+        && data.roomId == roomId
+        && data.viewerId == existing().viewerId
+        && data.viewerId == viewerId
+        && data.createdAt == existing().createdAt
+        && data.status is string
+        && data.status in ['waiting', 'offered', 'connected', 'closed']
+        && (!('offerSdp' in data) || (data.offerSdp is string && data.offerSdp.size() > 0 && data.offerSdp.size() <= 65536))
+        && (!('answerSdp' in data) || (data.answerSdp is string && data.answerSdp.size() > 0 && data.answerSdp.size() <= 65536))
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidIceCandidate(data, roomId, viewerId) {
+      return data.keys().hasAll(['roomId', 'viewerId', 'candidate', 'createdAt'])
+        && data.keys().hasOnly(['roomId', 'viewerId', 'candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt'])
+        && data.roomId == roomId
+        && data.viewerId == viewerId
+        && isValidRoomId(data.roomId)
+        && isValidPeerId(data.viewerId)
+        && data.candidate is string
+        && data.candidate.size() >= 1
+        && data.candidate.size() <= 2048
+        && (!('sdpMid' in data) || (data.sdpMid is string && data.sdpMid.size() <= 64))
+        && (!('sdpMLineIndex' in data) || (data.sdpMLineIndex is number && data.sdpMLineIndex >= 0 && data.sdpMLineIndex <= 32))
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    function isRoomLive(roomId) {
+      return exists(/databases/$(database)/documents/screen_rooms/$(roomId))
+        && get(/databases/$(database)/documents/screen_rooms/$(roomId)).data.status == 'live';
+    }
+
+    function viewerExists(roomId, viewerId) {
+      return exists(/databases/$(database)/documents/screen_rooms/$(roomId)/viewers/$(viewerId));
+    }
+
+    match /screen_rooms/{roomId} {
+      allow get: if isValidRoomId(roomId);
+      allow list: if false;
+      allow create: if isValidRoomId(roomId) && isValidScreenRoomCreate(incoming(), roomId);
+      allow update: if isValidRoomId(roomId)
+        && existing().status != 'ended'
+        && isValidScreenRoomUpdate(incoming(), roomId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if false;
+
+      match /viewers/{viewerId} {
+        allow get: if isValidRoomId(roomId) && isValidPeerId(viewerId);
+        allow list: if isValidRoomId(roomId)
+          && resource.data.roomId == roomId;
+        allow create: if isValidRoomId(roomId)
+          && isValidPeerId(viewerId)
+          && isValidViewerCreate(incoming(), roomId, viewerId)
+          && isRoomLive(roomId);
+        allow update: if isValidRoomId(roomId)
+          && isValidPeerId(viewerId)
+          && existing().status != 'closed'
+          && isValidViewerUpdate(incoming(), roomId, viewerId)
+          && isRoomLive(roomId)
+          && (
+            (existing().status == 'waiting' && incoming().status == 'offered' && incoming().diff(existing()).affectedKeys().hasOnly(['offerSdp', 'status', 'updatedAt']))
+            || (existing().status == 'offered' && incoming().status == 'connected' && incoming().diff(existing()).affectedKeys().hasOnly(['answerSdp', 'status', 'updatedAt']))
+            || (incoming().status == 'closed' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+          );
+        allow delete: if false;
+
+        match /offerCandidates/{candidateId} {
+          allow get: if isValidRoomId(roomId) && isValidPeerId(viewerId) && isValidPeerId(candidateId);
+          allow list: if isValidRoomId(roomId)
+            && isValidPeerId(viewerId)
+            && resource.data.viewerId == viewerId;
+          allow create: if isValidRoomId(roomId)
+            && isValidPeerId(viewerId)
+            && isValidPeerId(candidateId)
+            && isValidIceCandidate(incoming(), roomId, viewerId)
+            && isRoomLive(roomId)
+            && viewerExists(roomId, viewerId);
+          allow update, delete: if false;
+        }
+
+        match /answerCandidates/{candidateId} {
+          allow get: if isValidRoomId(roomId) && isValidPeerId(viewerId) && isValidPeerId(candidateId);
+          allow list: if isValidRoomId(roomId)
+            && isValidPeerId(viewerId)
+            && resource.data.viewerId == viewerId;
+          allow create: if isValidRoomId(roomId)
+            && isValidPeerId(viewerId)
+            && isValidPeerId(candidateId)
+            && isValidIceCandidate(incoming(), roomId, viewerId)
+            && isRoomLive(roomId)
+            && viewerExists(roomId, viewerId);
+          allow update, delete: if false;
+        }
+      }
+    }
+
+    function isValidCallSignal(data) {
+      return data.keys().hasAll(['callId', 'status', 'updatedAt'])
+        && data.keys().hasOnly(['callId', 'status', 'updatedAt'])
+        && isValidPeerId(data.callId)
+        && data.status is string
+        && data.status in ['idle', 'ringing', 'accepted', 'declined', 'cancelled']
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    match /active_broadcast/{docId} {
+      allow get: if docId == 'latest';
+      allow list: if false;
+      allow create, update: if docId == 'latest'
+        && isValidActiveBroadcast(incoming())
+        && exists(/databases/$(database)/documents/screen_rooms/$(incoming().roomId))
+        && get(/databases/$(database)/documents/screen_rooms/$(incoming().roomId)).data.broadcasterId == incoming().broadcasterId;
+      allow delete: if false;
+    }
+
+    match /call_signals/{docId} {
+      allow get: if docId == 'latest';
+      allow list: if false;
+      allow create, update: if docId == 'latest' && isValidCallSignal(incoming());
+      allow delete: if false;
+    }
+  }
+}

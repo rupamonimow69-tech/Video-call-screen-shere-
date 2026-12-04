@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Chat meet</string>
+    <string name="title_activity_main">Chat meet</string>
+    <string name="package_name">com.castdesk.screenshare</string>
+    <string name="custom_url_scheme">com.castdesk.screenshare</string>
+</resources>
