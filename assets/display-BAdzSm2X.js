@@ -1,0 +1,1 @@
+import{a as e,i as t,n,o as r,r as i,t as a}from"./src-amraJoPv.js";var o=r(),s=e(),c=i();function l(){return(0,c.jsx)(n,{})}t({immediate:!0}),(0,s.createRoot)(document.getElementById(`root`)).render((0,c.jsx)(o.StrictMode,{children:(0,c.jsx)(a,{children:(0,c.jsx)(l,{})})}));

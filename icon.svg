@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="cmGrad" x1="64" y1="64" x2="448" y2="448" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E838F5"/>
+      <stop offset="50%" stop-color="#A832F7"/>
+      <stop offset="100%" stop-color="#6528F7"/>
+    </linearGradient>
+  </defs>
+  <path d="M256 44C138.9 44 44 138.9 44 256C44 373.1 138.9 468 256 468H412C442.9 468 468 442.9 468 412V256C468 138.9 373.1 44 256 44Z" fill="url(#cmGrad)"/>
+  <rect x="138" y="176" width="170" height="160" rx="34" fill="#FFFFFF"/>
+  <path d="M318 228L382 188C392 182 404 189 404 201V311C404 323 392 330 382 324L318 284V228Z" fill="#FFFFFF"/>
+  <circle cx="223" cy="256" r="34" fill="url(#cmGrad)"/>
+</svg>
