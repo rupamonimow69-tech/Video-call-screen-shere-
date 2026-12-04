@@ -66,7 +66,7 @@ public class ScreenShareService extends Service {
 
         createNotificationChannel();
         Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("CastDesk")
+            .setContentTitle("Chat meet")
             .setContentText("Screen sharing is active")
             .setSmallIcon(android.R.drawable.presence_video_online)
             .setOngoing(true)
